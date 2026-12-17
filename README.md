@@ -21,6 +21,8 @@ and syncs policies:
 
 - newly discovered tools get a global default policy (recommended or secure fallback `block`)
 - removed tools are deleted from global and per-user policy tables
+- every discovered tool carries a `risk` class (`read`, `write`, `external`, `destructive`) set by the wrapper;
+  a tool the wrapper does not know is classed `destructive`
 
 ## Credentials
 

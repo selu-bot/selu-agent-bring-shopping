@@ -48,6 +48,34 @@ function normalizePolicy(toolName) {
   return READ_ONLY_TOOLS.has(toolName) ? 'allow' : 'ask';
 }
 
+// Tools that change the user's own lists and can be taken back.
+const WRITE_TOOLS = new Set([
+  'saveItem',
+  'saveItemBatch',
+  'saveItemImage',
+  'moveToRecentList',
+]);
+
+// The risk class Selu judges a tool by: read, write, external or
+// destructive. Upstream tools are discovered at run time, so a tool this
+// wrapper does not know is classed by its name, and when the name says
+// nothing it gets the strictest class.
+function riskClass(toolName) {
+  if (READ_ONLY_TOOLS.has(toolName)) {
+    return 'read';
+  }
+  if (/^(remove|delete|clear|leave)/i.test(toolName)) {
+    return 'destructive';
+  }
+  if (/^(notify|send|share|invite|accept|decline)/i.test(toolName)) {
+    return 'external';
+  }
+  if (WRITE_TOOLS.has(toolName)) {
+    return 'write';
+  }
+  return 'destructive';
+}
+
 function normalizeDiscoveryPayload(raw) {
   if (!raw || typeof raw !== 'object') {
     throw new Error('tools/list result must be an object');
@@ -82,6 +110,7 @@ function normalizeDiscoveryPayload(raw) {
       description,
       input_schema: inputSchema,
       recommended_policy: normalizePolicy(name),
+      risk: riskClass(name),
     });
   }
 
