@@ -52,9 +52,11 @@ capabilities:
         display_name: Bild eines Artikels entfernen
     credentials:
       MAIL:
-        description: Die E-Mail-Adresse deines Bring!-Kontos
+        label: "E-Mail-Adresse"
+        description: "Die E-Mail-Adresse, mit der du dich bei Bring! anmeldest."
       PW:
-        description: Das Passwort deines Bring!-Kontos
+        label: "Passwort"
+        description: "Das Passwort deines Bring!-Kontos, dasselbe wie in der Bring!-App."
 
 approval:
   tools:

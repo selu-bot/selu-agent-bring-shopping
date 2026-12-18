@@ -52,9 +52,11 @@ capabilities:
         display_name: Remove an item's picture
     credentials:
       MAIL:
-        description: The email address of your Bring! account
+        label: "Email address"
+        description: "The email address you sign in to Bring! with."
       PW:
-        description: The password of your Bring! account
+        label: "Password"
+        description: "The password of your Bring! account, the same one you use in the Bring! app."
 
 approval:
   tools:

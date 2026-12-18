@@ -60,8 +60,11 @@ returned to Selu as an error, so nothing is recorded as done that did not happen
 
 Runtime tool calls require per-user Bring credentials:
 
-- `MAIL` -- Bring account email
-- `PW` -- Bring account password
+- `MAIL` -- the email address of the Bring! account (shown while typing)
+- `PW` -- its password (masked)
+
+Each has a `label` and a `description` in the manifest and in both `i18n` files; Selu
+builds the form a person fills in from them.
 
 These values are stored encrypted by Selu and injected only for invocation.
 

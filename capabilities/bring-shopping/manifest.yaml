@@ -325,12 +325,15 @@ filesystem: temp
 credentials:
   - name: MAIL
     scope: user
+    credential_type: text
     required: true
-    description: "Bring account email"
+    label: "Email address"
+    description: "The email address you sign in to Bring! with."
   - name: PW
     scope: user
     required: true
-    description: "Bring account password"
+    label: "Password"
+    description: "The password of your Bring! account, the same one you use in the Bring! app."
 
 resources:
   max_memory_mb: 256

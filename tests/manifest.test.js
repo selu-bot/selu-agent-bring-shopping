@@ -134,6 +134,26 @@ test('both languages word every tool, and every changing tool in both forms', ()
   }
 });
 
+test('every credential is a field a person can fill in, in both languages', () => {
+  assert.deepEqual(
+    MANIFEST.credentials.map(({ name, scope, required }) => ({ name, scope, required })),
+    // Stored values hang on these: a renamed key or a changed scope loses them.
+    [{ name: 'MAIL', scope: 'user', required: true }, { name: 'PW', scope: 'user', required: true }],
+  );
+  for (const credential of MANIFEST.credentials) {
+    assert.deepEqual(onlyKnown(credential, ['name', 'scope', 'credential_type', 'required', 'label', 'description']), []);
+    // Only `text` is shown while typing; a password never is.
+    assert.equal(credential.credential_type, credential.name === 'MAIL' ? 'text' : undefined, credential.name);
+    const wordings = [credential, ...['en', 'de'].map((lang) =>
+      readYaml('i18n', `${lang}.yaml`).capabilities[MANIFEST.id].credentials[credential.name])];
+    for (const wording of wordings) {
+      assert.ok(wording.label.trim() && wording.label.length <= 40, credential.name);
+      assert.ok(wording.description.trim().length > wording.label.length, credential.name);
+      assert.ok(!(wording.label + wording.description).includes(credential.name), 'no key names');
+    }
+  }
+});
+
 test('the package ships what it declares', () => {
   const agent = readYaml('agent.yaml');
   for (const locale of agent.i18n.supported_locales) {
