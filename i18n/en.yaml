@@ -1,0 +1,96 @@
+agent:
+  name: Bring! shopping lists
+  description: Keeps your Bring! shopping lists and sees what changes on them.
+  long_description: >-
+    Connects to your Bring! account. Your Selu can look up what is on the shopping
+    list, add items, tick them off and remove them – and notices on its own when
+    someone changes a shared list.
+
+capabilities:
+  bring-shopping:
+    tools:
+      checkListChanges:
+        display_name: Look at the shopping lists
+        description: Reads all shopping lists and what changed since the last look.
+      loadLists:
+        display_name: Get the shopping lists
+      getDefaultList:
+        display_name: Get the default list
+      getItems:
+        display_name: Read a shopping list
+      getShoppingHistory:
+        display_name: Read recently used items
+      getItemsDetails:
+        display_name: Read item details
+      getAllUsersFromList:
+        display_name: See who shares a list
+      getUserSettings:
+        display_name: Read Bring! settings
+      getPendingInvitations:
+        display_name: See open invitations
+      loadTranslations:
+        display_name: Translate item names
+      loadCatalog:
+        display_name: Load the Bring! catalog
+      saveItem:
+        display_name: Add an item to the list
+      saveItemBatch:
+        display_name: Add several items to the list
+      updateItem:
+        display_name: Change an item
+      moveToRecentList:
+        display_name: Tick off an item
+      markMultipleItemsAsPurchased:
+        display_name: Tick off several items
+      saveItemImage:
+        display_name: Save a picture for an item
+      removeItem:
+        display_name: Remove an item
+      deleteMultipleItemsFromList:
+        display_name: Remove several items
+      removeItemImage:
+        display_name: Remove an item's picture
+    credentials:
+      MAIL:
+        description: The email address of your Bring! account
+      PW:
+        description: The password of your Bring! account
+
+approval:
+  tools:
+    bring-shopping__saveItem:
+      label: Add an item to the list
+      message: Add an item to the shopping list
+      done: "Added {{itemName}} to the shopping list"
+    bring-shopping__saveItemBatch:
+      label: Add several items to the list
+      message: Add several items to the shopping list
+      done: Added several items to the shopping list
+    bring-shopping__updateItem:
+      label: Change an item
+      message: Change an item on the shopping list
+      done: "Changed {{itemName}} on the shopping list"
+    bring-shopping__moveToRecentList:
+      label: Tick off an item
+      message: Tick off an item on the shopping list
+      done: "Ticked off {{itemId}} on the shopping list"
+    bring-shopping__markMultipleItemsAsPurchased:
+      label: Tick off several items
+      message: Tick off several items on the shopping list
+      done: Ticked off several items on the shopping list
+    bring-shopping__saveItemImage:
+      label: Save a picture for an item
+      message: Save a picture for an item on the shopping list
+      done: Saved a picture for an item on the shopping list
+    bring-shopping__removeItem:
+      label: Remove an item
+      message: Remove an item from the shopping list
+      done: "Removed {{itemId}} from the shopping list"
+    bring-shopping__deleteMultipleItemsFromList:
+      label: Remove several items
+      message: Remove several items from the shopping list
+      done: Removed several items from the shopping list
+    bring-shopping__removeItemImage:
+      label: Remove an item's picture
+      message: Remove the picture of an item on the shopping list
+      done: Removed the picture of an item on the shopping list

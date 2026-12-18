@@ -6,21 +6,11 @@ const readline = require('node:readline');
 const grpc = require('@grpc/grpc-js');
 const protoLoader = require('@grpc/proto-loader');
 
+const { listChanges } = require('./list_changes');
+
 const GRPC_PORT = 50051;
 const MCP_TIMEOUT_MS = 20000;
-const DISCOVERY_TOOL_NAME = 'list_tools';
-
-const READ_ONLY_TOOLS = new Set([
-  'loadLists',
-  'getDefaultList',
-  'getItems',
-  'getItemsDetails',
-  'getAllUsersFromList',
-  'getUserSettings',
-  'loadTranslations',
-  'loadCatalog',
-  'getPendingInvitations',
-]);
+const WATCH_TOOL_NAME = 'checkListChanges';
 
 const protoPath = path.join(__dirname, 'capability.proto');
 const packageDefinition = protoLoader.loadSync(protoPath, {
@@ -44,79 +34,6 @@ function safeJsonParse(raw, fallback) {
   }
 }
 
-function normalizePolicy(toolName) {
-  return READ_ONLY_TOOLS.has(toolName) ? 'allow' : 'ask';
-}
-
-// Tools that change the user's own lists and can be taken back.
-const WRITE_TOOLS = new Set([
-  'saveItem',
-  'saveItemBatch',
-  'saveItemImage',
-  'moveToRecentList',
-]);
-
-// The risk class Selu judges a tool by: read, write, external or
-// destructive. Upstream tools are discovered at run time, so a tool this
-// wrapper does not know is classed by its name, and when the name says
-// nothing it gets the strictest class.
-function riskClass(toolName) {
-  if (READ_ONLY_TOOLS.has(toolName)) {
-    return 'read';
-  }
-  if (/^(remove|delete|clear|leave)/i.test(toolName)) {
-    return 'destructive';
-  }
-  if (/^(notify|send|share|invite|accept|decline)/i.test(toolName)) {
-    return 'external';
-  }
-  if (WRITE_TOOLS.has(toolName)) {
-    return 'write';
-  }
-  return 'destructive';
-}
-
-function normalizeDiscoveryPayload(raw) {
-  if (!raw || typeof raw !== 'object') {
-    throw new Error('tools/list result must be an object');
-  }
-  const tools = raw.tools;
-  if (!Array.isArray(tools)) {
-    throw new Error("tools/list result must contain 'tools' array");
-  }
-
-  const normalized = [];
-  for (const item of tools) {
-    if (!item || typeof item !== 'object') {
-      continue;
-    }
-    const name = typeof item.name === 'string' ? item.name.trim() : '';
-    if (!name) {
-      continue;
-    }
-
-    const description =
-      typeof item.description === 'string' && item.description.trim().length > 0
-        ? item.description
-        : `Invoke bring-mcp tool '${name}'.`;
-
-    const inputSchema =
-      item.inputSchema && typeof item.inputSchema === 'object'
-        ? item.inputSchema
-        : { type: 'object', properties: {}, required: [] };
-
-    normalized.push({
-      name,
-      description,
-      input_schema: inputSchema,
-      recommended_policy: normalizePolicy(name),
-      risk: riskClass(name),
-    });
-  }
-
-  return normalized;
-}
-
 class McpBridge {
   constructor(mail, password) {
     this.mail = mail;
@@ -129,7 +46,14 @@ class McpBridge {
   }
 
   async start() {
-    const env = { ...process.env, MAIL: this.mail, PW: this.password };
+    // bring-mcp reads BRING_EMAIL/BRING_PASSWORD; MAIL/PW are its older names.
+    const env = {
+      ...process.env,
+      BRING_EMAIL: this.mail,
+      BRING_PASSWORD: this.password,
+      MAIL: this.mail,
+      PW: this.password,
+    };
     this.proc = spawn('bring-mcp', [], {
       env,
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -203,21 +127,13 @@ class McpBridge {
     return res.result;
   }
 
-  async listTools() {
-    const res = await this._sendRequest('tools/list', {});
-    if (res.error) {
-      throw new Error(JSON.stringify(res.error));
-    }
-    return res.result;
-  }
-
   async _initialize() {
     const init = await this._sendRequest('initialize', {
       protocolVersion: '2024-11-05',
       capabilities: {},
       clientInfo: {
         name: 'selu-bring-shopping-wrapper',
-        version: '1.0.0',
+        version: '1.1.0',
       },
     });
     if (init.error) {
@@ -300,6 +216,56 @@ function decodeJsonBytes(bytes, fallback) {
   return safeJsonParse(text, fallback);
 }
 
+// What a bring-mcp tool answered, as data. A tool that failed says so in
+// text; that becomes an error here, never an empty list.
+function mcpData(result, what) {
+  if (!result || typeof result !== 'object' || result.isError) {
+    // bring-mcp's own reason (wrong password, Bring! not reachable); it
+    // names the failed step, never what is on a list.
+    const said = result && Array.isArray(result.content)
+      ? result.content.find((part) => part && part.type === 'text')
+      : null;
+    const reason = said && typeof said.text === 'string' ? `: ${said.text.slice(0, 200)}` : '';
+    throw new Error(`Bring! could not be read (${what})${reason}`);
+  }
+  if (result.structuredContent && typeof result.structuredContent === 'object') {
+    return result.structuredContent;
+  }
+  const text = Array.isArray(result.content)
+    ? result.content.find((part) => part && part.type === 'text')
+    : null;
+  const parsed = text ? safeJsonParse(text.text, null) : null;
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error(`Bring! answered in an unexpected form (${what})`);
+  }
+  return parsed;
+}
+
+// The watcher: every list as it is now, and what changed on each since the
+// marker of the look before. Read-only; one sign-in for all lists.
+async function checkListChanges(bridge, args) {
+  const { lists } = mcpData(await bridge.callTool('loadLists', {}), 'lists');
+  if (!Array.isArray(lists)) {
+    throw new Error('Bring! answered in an unexpected form (lists)');
+  }
+  const current = [];
+  for (const list of lists) {
+    if (!list || typeof list.listUuid !== 'string') {
+      continue;
+    }
+    // A list that cannot be read fails the whole look: leaving it out
+    // would make everything on it look new the next time.
+    const items = mcpData(await bridge.callTool('getItems', { listUuid: list.listUuid }), 'items');
+    current.push({
+      listUuid: list.listUuid,
+      name: list.name,
+      purchase: items.purchase,
+      recently: items.recently,
+    });
+  }
+  return listChanges(typeof args.since === 'string' ? args.since : undefined, current);
+}
+
 async function handleInvoke(request) {
   const tool = request.tool_name;
   logInfo(`Invoke tool=${tool}`);
@@ -314,24 +280,6 @@ async function handleInvoke(request) {
     return { error: 'config_json must be a JSON object', result_json: Buffer.alloc(0) };
   }
 
-  if (tool === DISCOVERY_TOOL_NAME) {
-    const mail = String(config.MAIL || 'discovery@example.com');
-    const pw = String(config.PW || 'discovery');
-
-    const bridge = new McpBridge(mail, pw);
-    await bridge.start();
-    try {
-      const raw = await bridge.listTools();
-      const normalized = normalizeDiscoveryPayload(raw);
-      return {
-        error: '',
-        result_json: Buffer.from(JSON.stringify(normalized), 'utf8'),
-      };
-    } finally {
-      await bridge.close();
-    }
-  }
-
   const mail = config.MAIL;
   const pw = config.PW;
   if (!mail || !pw) {
@@ -344,13 +292,39 @@ async function handleInvoke(request) {
   const bridge = new McpBridge(String(mail), String(pw));
   await bridge.start();
   try {
-    const result = await bridge.callTool(tool, args);
+    const result =
+      tool === WATCH_TOOL_NAME
+        ? await checkListChanges(bridge, args)
+        : await bridge.callTool(tool, args);
+    // bring-mcp reports a failed call inside an ordinary answer. Passed on
+    // as it is, Selu would record a change that never happened.
+    if (result && result.isError) {
+      const said = Array.isArray(result.content)
+        ? result.content.find((part) => part && part.type === 'text')
+        : null;
+      return {
+        error: said && said.text ? String(said.text) : `Bring! tool '${tool}' failed`,
+        result_json: Buffer.alloc(0),
+      };
+    }
     return {
       error: '',
       result_json: Buffer.from(JSON.stringify(result), 'utf8'),
     };
   } finally {
     await bridge.close();
+  }
+}
+
+// One call, answered: what went wrong is an answer too, never a thrown error.
+async function answerInvoke(request) {
+  try {
+    return await handleInvoke(request);
+  } catch (err) {
+    return {
+      error: err instanceof Error ? err.message : String(err),
+      result_json: Buffer.alloc(0),
+    };
   }
 }
 
@@ -377,35 +351,18 @@ const serviceImpl = {
   },
 
   async Invoke(call, callback) {
-    try {
-      const resp = await handleInvoke(call.request);
-      callback(null, resp);
-    } catch (err) {
-      callback(null, {
-        error: err instanceof Error ? err.message : String(err),
-        result_json: Buffer.alloc(0),
-      });
-    }
+    callback(null, await answerInvoke(call.request));
   },
 
   StreamInvoke(call) {
-    handleInvoke(call.request)
-      .then((resp) => {
-        if (resp.error) {
-          call.write({ error: resp.error, done: true, data: Buffer.alloc(0) });
-        } else {
-          call.write({ error: '', done: true, data: resp.result_json });
-        }
-        call.end();
-      })
-      .catch((err) => {
-        call.write({
-          error: err instanceof Error ? err.message : String(err),
-          done: true,
-          data: Buffer.alloc(0),
-        });
-        call.end();
-      });
+    answerInvoke(call.request).then((resp) => {
+      if (resp.error) {
+        call.write({ error: resp.error, done: true, data: Buffer.alloc(0) });
+      } else {
+        call.write({ error: '', done: true, data: resp.result_json });
+      }
+      call.end();
+    });
   },
 };
 
@@ -434,4 +391,8 @@ function serve() {
   process.on('SIGINT', shutdown);
 }
 
-serve();
+if (require.main === module) {
+  serve();
+}
+
+module.exports = { answerInvoke };

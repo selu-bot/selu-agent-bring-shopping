@@ -1,9 +1,318 @@
 id: bring-shopping
 class: tool
 image: selu-cap-bring-shopping:latest
-tool_source: dynamic
-discovery_tool_name: list_tools
-tools: []
+
+# The tools are listed here, not discovered at run time: Selu only watches
+# through tools it finds in this list (its provider contract). All but
+# checkListChanges are the tools of bring-mcp, under their own names; the
+# version of bring-mcp is pinned in the Dockerfile to match.
+tools:
+  - name: checkListChanges
+    description: >-
+      Reads all of the user's Bring! shopping lists in one call. Returns every list with
+      its name and the items still to buy (`lists`), and - when `since` is the `marker` of
+      an earlier call - what changed on each list since then (`changes`): items added,
+      items ticked off, and how many were taken off. Use it without `since` to answer
+      what is on the shopping list. Changes nothing.
+    input_schema:
+      type: object
+      properties:
+        since:
+          type: string
+          description: The `marker` returned by an earlier call. Leave out to only read the lists as they are now.
+      required: []
+    risk: read
+    recommended_policy: allow
+
+  - name: loadLists
+    description: Lists the user's Bring! shopping lists with their name and `listUuid`.
+    input_schema:
+      type: object
+      properties: {}
+      required: []
+    risk: read
+    recommended_policy: allow
+
+  - name: getDefaultList
+    description: >-
+      Returns the `listUuid` of the user's default Bring! shopping list. Use it when the
+      user names no list. If `listUuid` is null, call loadLists and ask which list to use.
+    input_schema:
+      type: object
+      properties: {}
+      required: []
+    risk: read
+    recommended_policy: allow
+
+  - name: getItems
+    description: >-
+      Returns one Bring! shopping list: `purchase` holds the items still to buy,
+      `recently` the items ticked off lately. Each item has a `name`, an optional
+      `specification` (amount or kind) and an `itemId` to use with the changing tools.
+    input_schema:
+      type: object
+      properties:
+        listUuid:
+          type: string
+          description: The list, as returned by getDefaultList or loadLists
+      required: [listUuid]
+    risk: read
+    recommended_policy: allow
+
+  - name: getShoppingHistory
+    description: >-
+      Returns the items used lately on one Bring! shopping list, in Bring!'s own order.
+      There are no purchase dates; this is not a full history.
+    input_schema:
+      type: object
+      properties:
+        listUuid:
+          type: string
+          description: The list, as returned by getDefaultList or loadLists
+      required: [listUuid]
+    risk: read
+    recommended_policy: allow
+
+  - name: getItemsDetails
+    description: >-
+      Returns extra data for the items of one Bring! shopping list, such as each item's
+      `uuid` (needed by the image tools), who it is assigned to and its image.
+    input_schema:
+      type: object
+      properties:
+        listUuid:
+          type: string
+          description: The list, as returned by getDefaultList or loadLists
+      required: [listUuid]
+    risk: read
+    recommended_policy: allow
+
+  - name: getAllUsersFromList
+    description: Lists the people who share one Bring! shopping list, with name and email.
+    input_schema:
+      type: object
+      properties:
+        listUuid:
+          type: string
+          description: The list, as returned by getDefaultList or loadLists
+      required: [listUuid]
+    risk: read
+    recommended_policy: allow
+
+  - name: getUserSettings
+    description: Returns the user's Bring! settings, overall and per list.
+    input_schema:
+      type: object
+      properties: {}
+      required: []
+    risk: read
+    recommended_policy: allow
+
+  - name: getPendingInvitations
+    description: Lists invitations to other people's Bring! shopping lists that the user has not answered yet.
+    input_schema:
+      type: object
+      properties: {}
+      required: []
+    risk: read
+    recommended_policy: allow
+
+  - name: loadTranslations
+    description: >-
+      Loads Bring!'s translations of its standard item names for one language. The answer
+      is large; only use it to translate item names.
+    input_schema:
+      type: object
+      properties:
+        locale:
+          type: string
+          description: "Language and country, for example de-DE. Defaults to en-US."
+      required: []
+    risk: read
+    recommended_policy: allow
+
+  - name: loadCatalog
+    description: >-
+      Loads Bring!'s catalog of standard items for one language, by section. The answer
+      is large; only use it to look up how Bring! names an item.
+    input_schema:
+      type: object
+      properties:
+        locale:
+          type: string
+          description: "Language and country, for example de-DE"
+      required: [locale]
+    risk: read
+    recommended_policy: allow
+
+  - name: saveItem
+    description: >-
+      Puts one item on a Bring! shopping list, or changes its details if it is already
+      there. `specification` holds amount or kind, for example itemName "Milk",
+      specification "2 litres".
+    input_schema:
+      type: object
+      properties:
+        listUuid:
+          type: string
+          description: The list, as returned by getDefaultList or loadLists
+        itemName:
+          type: string
+          description: The item, for example Milk
+        specification:
+          type: string
+          description: Amount or kind, for example 2 litres
+      required: [listUuid, itemName]
+    risk: write
+    recommended_policy: ask
+
+  - name: saveItemBatch
+    description: >-
+      Puts several items on a Bring! shopping list in one call. Check `success`, `failed`
+      and `unprocessed` in the answer before trying again.
+    input_schema:
+      type: object
+      properties:
+        listUuid:
+          type: string
+          description: The list, as returned by getDefaultList or loadLists
+        items:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            properties:
+              itemName:
+                type: string
+                description: The item, for example Eggs
+              specification:
+                type: string
+                description: Amount or kind, for example a dozen
+            required: [itemName]
+      required: [listUuid, items]
+    risk: write
+    recommended_policy: ask
+
+  - name: updateItem
+    description: >-
+      Replaces the details (amount or kind) of an item that is waiting on a Bring!
+      shopping list, by its exact name. Give the whole new text; an empty text clears it.
+    input_schema:
+      type: object
+      properties:
+        listUuid:
+          type: string
+          description: The list, as returned by getDefaultList or loadLists
+        itemName:
+          type: string
+          description: The exact name of the item on the list
+        specification:
+          type: string
+          description: The new amount or kind; empty to clear
+      required: [listUuid, itemName, specification]
+    risk: write
+    recommended_policy: ask
+
+  - name: moveToRecentList
+    description: >-
+      Ticks one item off a Bring! shopping list: it moves from the items to buy to the
+      recently used ones.
+    input_schema:
+      type: object
+      properties:
+        listUuid:
+          type: string
+          description: The list, as returned by getDefaultList or loadLists
+        itemId:
+          type: string
+          description: The item's `itemId` from getItems (its name)
+      required: [listUuid, itemId]
+    risk: write
+    recommended_policy: ask
+
+  - name: markMultipleItemsAsPurchased
+    description: >-
+      Ticks several items off a Bring! shopping list by their exact names. Check
+      `purchased`, `missing`, `failed` and `unprocessed` in the answer before trying again.
+    input_schema:
+      type: object
+      properties:
+        listUuid:
+          type: string
+          description: The list, as returned by getDefaultList or loadLists
+        itemNames:
+          type: array
+          minItems: 1
+          items:
+            type: string
+          description: The exact names of the items to tick off
+      required: [listUuid, itemNames]
+    risk: write
+    recommended_policy: ask
+
+  - name: saveItemImage
+    description: Attaches a picture to an item on a Bring! shopping list.
+    input_schema:
+      type: object
+      properties:
+        itemId:
+          type: string
+          description: The item's `uuid` from getItemsDetails, not its name
+        imageData:
+          type: string
+          description: The picture as base64, at most 5 MiB
+      required: [itemId, imageData]
+    risk: write
+    recommended_policy: ask
+
+  - name: removeItem
+    description: >-
+      Takes one item off a Bring! shopping list altogether, without ticking it off.
+      To mark an item as bought use moveToRecentList instead.
+    input_schema:
+      type: object
+      properties:
+        listUuid:
+          type: string
+          description: The list, as returned by getDefaultList or loadLists
+        itemId:
+          type: string
+          description: The item's `itemId` from getItems (its name)
+      required: [listUuid, itemId]
+    risk: destructive
+    recommended_policy: ask
+
+  - name: deleteMultipleItemsFromList
+    description: >-
+      Takes several items off a Bring! shopping list altogether, by name. Check `success`,
+      `failed` and `unprocessed` in the answer before trying again.
+    input_schema:
+      type: object
+      properties:
+        listUuid:
+          type: string
+          description: The list, as returned by getDefaultList or loadLists
+        itemNames:
+          type: array
+          minItems: 1
+          items:
+            type: string
+          description: The names of the items to take off the list
+      required: [listUuid, itemNames]
+    risk: destructive
+    recommended_policy: ask
+
+  - name: removeItemImage
+    description: Removes the picture from an item on a Bring! shopping list.
+    input_schema:
+      type: object
+      properties:
+        itemId:
+          type: string
+          description: The item's `uuid` from getItemsDetails, not its name
+      required: [itemId]
+    risk: destructive
+    recommended_policy: ask
 
 network:
   mode: allowlist
@@ -28,3 +337,42 @@ resources:
   max_cpu_fraction: 0.5
   max_cpu_seconds: 30
   pids_limit: 64
+
+# What this skill lets the Selu watch on its own (Selu's provider contract).
+# Servers from before that contract ignore this block and the `risk` keys.
+proactivity:
+  contract: 1
+  label: { en: "Bring! shopping lists", de: "Bring!-Einkaufslisten" }
+
+  signals:
+    - kind: list_change
+      label: { en: "Shopping list changed", de: "Einkaufsliste geändert" }
+      seen_in: { en: "your shopping list", de: "deiner Einkaufsliste" }
+      description: >
+        A Bring! shopping list is different from the last look. `added` are items newly
+        waiting to be bought, with amount or kind where given; `ticked_off` were bought;
+        `removed_count` were taken off without buying; `to_buy` is everything waiting now.
+        `summary` says the same in short: + added, ✓ ticked off, − taken off. Bring! does
+        not say who made a change: it may be someone the list is shared with, the user
+        in the Bring! app, or this Selu on the user's request - a change the user made or
+        asked for needs no mention. Most changes are everyday housekeeping.
+      importance: low
+      urgency: whenever
+      sensitivity: normal
+      may_interrupt: false
+      item:
+        id: "$.id"
+        title: "{{list_name}}: {{summary}}"
+        occurred_at: "$.checked_at"
+        topic: ["$.list_name", "$.summary"]
+
+  watchers:
+    - id: list_changes
+      label: { en: "Your Bring! shopping lists", de: "Deine Bring!-Einkaufslisten" }
+      tool: checkListChanges
+      args: { since: "{{cursor.marker}}" }
+      items: "$.changes"
+      emits: list_change
+      cursor: { marker: "$.marker" }
+      min_interval_s: 600
+      max_interval_s: 7200

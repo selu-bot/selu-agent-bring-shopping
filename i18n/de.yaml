@@ -1,25 +1,96 @@
 agent:
-  name: Bring Einkaufsassistent
-  description: Hilft dir, Bring-Einkaufslisten schnell zu verwalten.
-  long_description: Dieser Agent verwaltet Bring-Listen, fuegt Artikel hinzu, entfernt Eintraege und hilft beim strukturierten Abarbeiten deiner Einkaufslisten.
+  name: Bring!-Einkaufslisten
+  description: Führt deine Bring!-Einkaufslisten und sieht, was sich darauf tut.
+  long_description: >-
+    Verbindet sich mit deinem Bring!-Konto. Dein Selu kann nachsehen, was auf der
+    Einkaufsliste steht, Artikel daraufsetzen, abhaken und streichen – und bemerkt von
+    selbst, wenn jemand etwas auf einer geteilten Liste ändert.
+
+capabilities:
+  bring-shopping:
+    tools:
+      checkListChanges:
+        display_name: Einkaufslisten ansehen
+        description: Liest alle Einkaufslisten und was sich seit dem letzten Blick geändert hat.
+      loadLists:
+        display_name: Einkaufslisten abrufen
+      getDefaultList:
+        display_name: Standardliste abrufen
+      getItems:
+        display_name: Einkaufsliste lesen
+      getShoppingHistory:
+        display_name: Zuletzt verwendete Artikel lesen
+      getItemsDetails:
+        display_name: Einzelheiten zu Artikeln lesen
+      getAllUsersFromList:
+        display_name: Mitglieder einer Liste ansehen
+      getUserSettings:
+        display_name: Bring!-Einstellungen lesen
+      getPendingInvitations:
+        display_name: Offene Einladungen ansehen
+      loadTranslations:
+        display_name: Artikelnamen übersetzen
+      loadCatalog:
+        display_name: Bring!-Katalog laden
+      saveItem:
+        display_name: Artikel auf die Liste setzen
+      saveItemBatch:
+        display_name: Mehrere Artikel auf die Liste setzen
+      updateItem:
+        display_name: Artikel ändern
+      moveToRecentList:
+        display_name: Artikel abhaken
+      markMultipleItemsAsPurchased:
+        display_name: Mehrere Artikel abhaken
+      saveItemImage:
+        display_name: Bild zu einem Artikel speichern
+      removeItem:
+        display_name: Artikel streichen
+      deleteMultipleItemsFromList:
+        display_name: Mehrere Artikel streichen
+      removeItemImage:
+        display_name: Bild eines Artikels entfernen
+    credentials:
+      MAIL:
+        description: Die E-Mail-Adresse deines Bring!-Kontos
+      PW:
+        description: Das Passwort deines Bring!-Kontos
 
 approval:
   tools:
-    bring-shopping__getDefaultList:
-      label: Standardliste abrufen
-      message: Ich moechte zuerst deine Standardliste bei Bring abrufen.
-    bring-shopping__getItems:
-      label: Listeneintraege laden
-      message: Ich moechte die aktuellen Eintraege der Bring-Liste laden.
     bring-shopping__saveItem:
-      label: Artikel hinzufuegen
-      message: Ich moechte einen Artikel zu deiner Bring-Liste hinzufuegen.
+      label: Artikel auf die Liste setzen
+      message: Einen Artikel auf die Einkaufsliste setzen
+      done: "{{itemName}} auf die Einkaufsliste gesetzt"
     bring-shopping__saveItemBatch:
-      label: Mehrere Artikel hinzufuegen
-      message: Ich moechte mehrere Artikel gesammelt zu deiner Bring-Liste hinzufuegen.
+      label: Mehrere Artikel auf die Liste setzen
+      message: Mehrere Artikel auf die Einkaufsliste setzen
+      done: Mehrere Artikel auf die Einkaufsliste gesetzt
+    bring-shopping__updateItem:
+      label: Artikel ändern
+      message: Einen Artikel auf der Einkaufsliste ändern
+      done: "{{itemName}} auf der Einkaufsliste geändert"
+    bring-shopping__moveToRecentList:
+      label: Artikel abhaken
+      message: Einen Artikel auf der Einkaufsliste abhaken
+      done: "{{itemId}} auf der Einkaufsliste abgehakt"
+    bring-shopping__markMultipleItemsAsPurchased:
+      label: Mehrere Artikel abhaken
+      message: Mehrere Artikel auf der Einkaufsliste abhaken
+      done: Mehrere Artikel auf der Einkaufsliste abgehakt
+    bring-shopping__saveItemImage:
+      label: Bild zu einem Artikel speichern
+      message: Ein Bild zu einem Artikel auf der Einkaufsliste speichern
+      done: Bild zu einem Artikel auf der Einkaufsliste gespeichert
     bring-shopping__removeItem:
-      label: Artikel entfernen
-      message: Ich moechte einen Artikel aus deiner Bring-Liste entfernen.
+      label: Artikel streichen
+      message: Einen Artikel von der Einkaufsliste streichen
+      done: "{{itemId}} von der Einkaufsliste gestrichen"
     bring-shopping__deleteMultipleItemsFromList:
-      label: Mehrere Artikel loeschen
-      message: Ich moechte mehrere Artikel aus deiner Bring-Liste loeschen.
+      label: Mehrere Artikel streichen
+      message: Mehrere Artikel von der Einkaufsliste streichen
+      done: Mehrere Artikel von der Einkaufsliste gestrichen
+    bring-shopping__removeItemImage:
+      label: Bild eines Artikels entfernen
+      message: Das Bild eines Artikels auf der Einkaufsliste entfernen
+      done: Bild eines Artikels auf der Einkaufsliste entfernt

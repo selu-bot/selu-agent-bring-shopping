@@ -1,7 +1,8 @@
 FROM node:22-slim
 
 ENV NODE_ENV=production
-ARG BRING_MCP_NPM_VERSION=latest
+# Pinned: manifest.yaml lists the tools of exactly this version.
+ARG BRING_MCP_NPM_VERSION=1.2.0
 
 WORKDIR /app
 
@@ -11,6 +12,7 @@ RUN npm install --omit=dev && npm cache clean --force
 RUN npm install -g "bring-mcp@${BRING_MCP_NPM_VERSION}" && npm cache clean --force
 
 COPY capability.proto .
+COPY list_changes.js .
 COPY server.js .
 
 USER node
